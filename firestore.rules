@@ -1,0 +1,257 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - users/{uid}:
+//     uid (string == uid, immutable), displayName (string 1..100),
+//     email (valid email string <= 254), createdAt (timestamp, immutable),
+//     updatedAt (timestamp)
+// - users/{uid}/decks/{deckId}:
+//     id (string == deckId, immutable), userId (string == uid, immutable),
+//     title (string 1..150), description (string 0..1000),
+//     category (enum), level (enum), targetDate (timestamp | null, optional),
+//     colorHex (#RRGGBB), iconName (enum),
+//     cardCount (int 0..10000), masteredCount (int 0..cardCount),
+//     createdAt (timestamp, immutable), updatedAt (timestamp)
+// - users/{uid}/decks/{deckId}/cards/{cardId}:
+//     id (string == cardId, immutable), deckId (string == deckId, immutable),
+//     question (string 1..2000), answer (string 1..2000),
+//     wrongAnswers (list<string 1..500>, size 0..5),
+//     hint (string 0..500 | null, optional), isMastered (bool),
+//     createdAt (timestamp, immutable), updatedAt (timestamp)
+// - users/{uid}/quiz_histories/{historyId}:
+//     id (string == historyId, immutable), userId (string == uid, immutable),
+//     title (string 1..150), sourceType ('deck' | 'trivia', immutable),
+//     sourceId (string 1..128 | null, optional), category (string 1..100),
+//     difficulty ('easy' | 'medium' | 'hard' | null, optional),
+//     totalQuestions (int 1..1000), correctAnswers (int 0..totalQuestions),
+//     score (int 0..100), durationSeconds (int 0..604800),
+//     completedAt (timestamp, immutable)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function isValidNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidNullableTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 254 &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidWrongAnswer(val) {
+      return isValidString(val, 1, 500);
+    }
+
+    function isValidWrongAnswers(items) {
+      return items is list &&
+        items.size() <= 5 &&
+        (items.size() < 1 || isValidWrongAnswer(items[0])) &&
+        (items.size() < 2 || isValidWrongAnswer(items[1])) &&
+        (items.size() < 3 || isValidWrongAnswer(items[2])) &&
+        (items.size() < 4 || isValidWrongAnswer(items[3])) &&
+        (items.size() < 5 || isValidWrongAnswer(items[4]));
+    }
+
+    function isValidUser(data, uid) {
+      return hasOnlyAllowedFields([
+          'uid', 'displayName', 'email', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'uid', 'displayName', 'email', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.uid, 1, 128) &&
+        data.uid == uid &&
+        isValidString(data.displayName, 1, 100) &&
+        isValidEmail(data.email) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDeck(data, uid, deckId) {
+      return hasOnlyAllowedFields([
+          'id', 'userId', 'title', 'description', 'category', 'level',
+          'targetDate', 'colorHex', 'iconName', 'cardCount', 'masteredCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'userId', 'title', 'description', 'category', 'level',
+          'colorHex', 'iconName', 'cardCount', 'masteredCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.id, 1, 128) &&
+        data.id == deckId &&
+        isValidString(data.userId, 1, 128) &&
+        data.userId == uid &&
+        isValidString(data.title, 1, 150) &&
+        isValidString(data.description, 0, 1000) &&
+        data.category in [
+          'Umum', 'Pemrograman', 'Sains', 'Bahasa',
+          'Sejarah', 'Matematika', 'Trivia'
+        ] &&
+        data.level in ['Dasar', 'Menengah', 'Lanjutan'] &&
+        isValidNullableTimestamp(data, 'targetDate') &&
+        data.colorHex is string &&
+        data.colorHex.matches('^#[0-9A-Fa-f]{6}$') &&
+        data.iconName in [
+          'book', 'code', 'science', 'language',
+          'history', 'math', 'sparkles', 'psychology'
+        ] &&
+        data.cardCount is int &&
+        data.cardCount >= 0 &&
+        data.cardCount <= 10000 &&
+        data.masteredCount is int &&
+        data.masteredCount >= 0 &&
+        data.masteredCount <= data.cardCount &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCard(data, deckId, cardId) {
+      return hasOnlyAllowedFields([
+          'id', 'deckId', 'question', 'answer', 'wrongAnswers', 'hint',
+          'isMastered', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'deckId', 'question', 'answer', 'wrongAnswers',
+          'isMastered', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.id, 1, 128) &&
+        data.id == cardId &&
+        isValidString(data.deckId, 1, 128) &&
+        data.deckId == deckId &&
+        isValidString(data.question, 1, 2000) &&
+        isValidString(data.answer, 1, 2000) &&
+        isValidWrongAnswers(data.wrongAnswers) &&
+        isValidNullableString(data, 'hint', 0, 500) &&
+        data.isMastered is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizHistory(data, uid, historyId) {
+      return hasOnlyAllowedFields([
+          'id', 'userId', 'title', 'sourceType', 'sourceId', 'category',
+          'difficulty', 'totalQuestions', 'correctAnswers', 'score',
+          'durationSeconds', 'completedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'userId', 'title', 'sourceType', 'category',
+          'totalQuestions', 'correctAnswers', 'score',
+          'durationSeconds', 'completedAt'
+        ]) &&
+        isValidString(data.id, 1, 128) &&
+        data.id == historyId &&
+        isValidString(data.userId, 1, 128) &&
+        data.userId == uid &&
+        isValidString(data.title, 1, 150) &&
+        data.sourceType in ['deck', 'trivia'] &&
+        isValidNullableString(data, 'sourceId', 1, 128) &&
+        isValidString(data.category, 1, 100) &&
+        (!('difficulty' in data) ||
+          data.difficulty == null ||
+          data.difficulty in ['easy', 'medium', 'hard']) &&
+        data.totalQuestions is int &&
+        data.totalQuestions >= 1 &&
+        data.totalQuestions <= 1000 &&
+        data.correctAnswers is int &&
+        data.correctAnswers >= 0 &&
+        data.correctAnswers <= data.totalQuestions &&
+        data.score is int &&
+        data.score >= 0 &&
+        data.score <= 100 &&
+        data.durationSeconds is int &&
+        data.durationSeconds >= 0 &&
+        data.durationSeconds <= 604800 &&
+        data.completedAt is timestamp;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        isValidUser(request.resource.data, uid);
+      allow delete: if false;
+
+      match /decks/{deckId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidDeck(request.resource.data, uid, deckId);
+        allow update: if isOwner(uid) &&
+          areImmutableFieldsUnchanged(['id', 'userId', 'createdAt']) &&
+          isValidDeck(request.resource.data, uid, deckId);
+        allow delete: if isOwner(uid);
+
+        match /cards/{cardId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid) &&
+            isValidCard(request.resource.data, deckId, cardId);
+          allow update: if isOwner(uid) &&
+            areImmutableFieldsUnchanged(['id', 'deckId', 'createdAt']) &&
+            isValidCard(request.resource.data, deckId, cardId);
+          allow delete: if isOwner(uid);
+        }
+      }
+
+      match /quiz_histories/{historyId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidQuizHistory(request.resource.data, uid, historyId);
+        allow update: if isOwner(uid) &&
+          areImmutableFieldsUnchanged(['id', 'userId', 'sourceType', 'completedAt']) &&
+          isValidQuizHistory(request.resource.data, uid, historyId);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
