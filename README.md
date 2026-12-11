@@ -71,13 +71,13 @@ Aplikasi ini membantu pengguna menyusun kartu belajar pribadi (*flashcards*), be
 
 ```text
 Final Project/
-├── Docs/                                   # Dokumen tugas, lab sheet, dan implementation plan
+├── Docs/                                   # Dokumen instruksi, modul praktikum, & implementation plan
 └── kuisku/                                 # Folder utama proyek Flutter
     ├── android/                            # Konfigurasi Android & google-services.json
     ├── ios/                                # Konfigurasi iOS & GoogleService-Info.plist
     ├── assets/
     │   └── images/                         # Logo KuisKu & ilustrasi empty state
-    ├── screenshots/                        # Folder tangkapan layar untuk pengumpulan
+    ├── screenshots/                        # 13 tangkapan layar asli aplikasi (Light & Dark Mode)
     ├── test/
     │   └── widget_test.dart                # Unit test & widget smoke test
     ├── lib/
@@ -121,7 +121,7 @@ Final Project/
     │   │   ├── history_provider.dart
     │   │   ├── quiz_provider.dart
     │   │   └── settings_provider.dart
-    │   ├── screens/                        # 11 halaman utama aplikasi
+    │   ├── screens/                        # 15 halaman aplikasi
     │   │   ├── splash/auth_gate_screen.dart
     │   │   ├── auth/{login_screen,register_screen}.dart
     │   │   ├── main/main_shell_screen.dart
@@ -178,13 +178,20 @@ Seluruh konfigurasi endpoint, timeout (`12 detik`), dan kunci opsional terpusat 
 
 ## Anggota Kelompok & Akun Uji
 
-### Anggota Kelompok
+### Anggota Kelompok (Kelompok 4)
 | No | Nama | NIM | Peran |
 | :-: | :--- | :--- | :--- |
-| 1 | *(Isi nama anggota 1)* | *(Isi NIM)* | *(Peran)* |
+| 1 | Naufal Akramziyad Putra Heriyadi | 24051130085 | Arsitektur, Cloud Firebase (`firestore.rules`), SQLite Offline-First & REST API |
+| 2 | Aditya Danu Marizta | 24051130094 | Desain UI/UX Apple HIG, CRUD Set & Flashcard 3D, Form & Validasi (Job 7) |
+| 3 | Nadinda Shakila | 24051130096 | Mesin Kuis A–D, Riwayat & Grafik Tren, Pengaturan (`SharedPreferences`), Pengujian & Dokumentasi |
 
-### Akun Uji
-*(Isi dengan email & password akun uji yang telah Anda daftarkan di Firebase Authentication, atau penguji dapat langsung mendaftar akun baru di halaman **Daftar Sekarang**).*
+### Akun Uji (Khusus Demo / Pengujian)
+Akun berikut adalah akun demo khusus pengujian yang sudah terdaftar di Firebase Authentication (`kuisku-uny-app`) dan berisi 2 set kartu contoh beserta riwayat kuis di Cloud Firestore *(bukan akun maupun kata sandi pribadi)*:
+
+- **Email**: `demo.kuisku@uny.ac.id`
+- **Kata Sandi**: `KuisKuDemo2026`
+
+*(Penguji juga dapat langsung mendaftarkan akun baru sendiri melalui halaman **Daftar Sekarang** di aplikasi.)*
 
 ---
 
@@ -216,3 +223,4 @@ Seluruh konfigurasi endpoint, timeout (`12 detik`), dan kunci opsional terpusat 
 - Dokumentasi FlutterFire (Firebase Core, Auth, Firestore): https://firebase.flutter.dev/
 - Open Trivia Database API: https://opentdb.com/api_config.php
 - The Trivia API v2: https://the-trivia-api.com/docs/v2/
+- Layanan Terjemahan Pertanyaan (`TranslationService`): Google Translate Public Endpoint & MyMemory Translation API (https://mymemory.translated.net/doc/spec.php)

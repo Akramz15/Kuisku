@@ -122,8 +122,16 @@ class DeckCard extends StatelessWidget {
                 ),
                 child: Icon(iconData, color: swatch.color, size: 22),
               ),
-              const Spacer(),
-              _CategoryTag(label: deck.category, color: swatch.color),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _CategoryTag(
+                    label: deck.category,
+                    color: swatch.color,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
